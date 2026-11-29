@@ -9,10 +9,8 @@ import com.example.data.repository.AnnouncementRepository
 import com.example.domain.model.Announcement
 import com.example.domain.validation.ApplicationValidator
 import com.example.ui.viewmodel.form.FieldState
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class AnnouncementsUiState(
@@ -32,11 +30,7 @@ class AnnouncementsViewModel(
 
     val uiState: StateFlow<AnnouncementsUiState> = announcementRepository.announcements
         .map { AnnouncementsUiState(announcements = it) }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = AnnouncementsUiState()
-        )
+        .stateInUi(viewModelScope, AnnouncementsUiState())
 
     var applicationForm by mutableStateOf(ApplicationFormState())
         private set

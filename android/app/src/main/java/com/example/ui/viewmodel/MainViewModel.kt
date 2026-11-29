@@ -6,10 +6,8 @@ import com.example.data.repository.AuthRepository
 import com.example.data.repository.CartRepository
 import com.example.data.repository.ChatRepository
 import com.example.domain.model.Partner
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 
 /** Estado de las barras. */
 data class MainUiState(
@@ -34,9 +32,5 @@ class MainViewModel(
         cartRepository.count
     ) { partner, unread, cartCount ->
         MainUiState(currentPartner = partner, unreadMessages = unread, cartCount = cartCount, isLoading = false)
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = MainUiState()
-    )
+    }.stateInUi(viewModelScope, MainUiState())
 }

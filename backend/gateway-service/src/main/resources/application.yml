@@ -1,0 +1,62 @@
+server:
+  port: 8080
+
+# URLs de los microservicios (se pueden cambiar con variables de entorno)
+services:
+  usuarios-url: ${USUARIOS_SERVICE_URL:http://localhost:8081}
+  catalogo-url: ${CATALOGO_SERVICE_URL:http://localhost:8082}
+
+spring:
+  application:
+    name: gateway-service
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: usuarios-service
+              uri: ${services.usuarios-url}
+              predicates:
+                - Path=/api/usuarios, /api/usuarios/**
+              filters:
+                - AddRequestHeader=X-Request-Source, gateway-service
+
+            - id: catalogo-service
+              uri: ${services.catalogo-url}
+              predicates:
+                - Path=/api/productos, /api/productos/**
+              filters:
+                - AddRequestHeader=X-Request-Source, gateway-service
+
+            # Documentación OpenAPI de cada microservicio, para el Swagger unificado
+            - id: usuarios-service-docs
+              uri: ${services.usuarios-url}
+              predicates:
+                - Path=/usuarios-service/v3/api-docs
+              filters:
+                - RewritePath=/usuarios-service/(?<segment>.*), /$\{segment}
+
+            - id: catalogo-service-docs
+              uri: ${services.catalogo-url}
+              predicates:
+                - Path=/catalogo-service/v3/api-docs
+              filters:
+                - RewritePath=/catalogo-service/(?<segment>.*), /$\{segment}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, gateway
+  endpoint:
+    gateway:
+      access: read-only
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - name: Usuarios
+        url: /usuarios-service/v3/api-docs
+      - name: Catálogo
+        url: /catalogo-service/v3/api-docs

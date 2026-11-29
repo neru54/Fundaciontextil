@@ -60,21 +60,13 @@ class MessagesViewModel(
             selectedChat = chats.firstOrNull { it.id == chatId },
             messages = messages
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = MessagesUiState()
-    )
+    }.stateInUi(viewModelScope, MessagesUiState())
 
     fun openChat(chatId: Long) {
         selectedChatId.value = chatId
         replyText = ""
         replyError = null
         viewModelScope.launch { chatRepository.markAsRead(chatId) }
-    }
-
-    fun closeChat() {
-        selectedChatId.value = null
     }
 
     /** Simula un mensaje entrante para probar notificación y vibración. */

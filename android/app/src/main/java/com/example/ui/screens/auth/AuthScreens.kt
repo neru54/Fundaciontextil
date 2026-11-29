@@ -59,12 +59,14 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.domain.model.DemoSocia
 import com.example.ui.components.FormErrorBanner
+import com.example.ui.components.ObserveEvents
 import com.example.ui.components.ValidatedTextField
 import com.example.ui.theme.NegroCarbon
 import com.example.ui.theme.TurquesaClaro
 import com.example.ui.theme.TurquesaOscuro
 import com.example.ui.theme.TurquesaTextil
 import com.example.ui.viewmodel.AppViewModelProvider
+import com.example.ui.viewmodel.AuthEvent
 import com.example.ui.viewmodel.AuthViewModel
 
 @Composable
@@ -75,6 +77,7 @@ fun LoginScreen(
     viewModel: AuthViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val form = viewModel.loginForm
+    ObserveEvents(viewModel.events) { if (it is AuthEvent.LoggedIn) onLoggedIn() }
     BackHandler(onBack = onBack)
 
     AuthScaffold(title = "Ingreso de Socias", onBack = onBack) {
@@ -107,7 +110,7 @@ fun LoginScreen(
             text = "Ingresar",
             loadingText = "Ingresando...",
             isLoading = form.isSubmitting,
-            onClick = { viewModel.submitLogin(onSuccess = onLoggedIn) }
+            onClick = viewModel::submitLogin
         )
 
         TextButton(onClick = onGoToRegister, modifier = Modifier.fillMaxWidth()) {
@@ -140,6 +143,7 @@ fun RegisterScreen(
     viewModel: AuthViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val form = viewModel.registerForm
+    ObserveEvents(viewModel.events) { if (it is AuthEvent.Registered) onRegistered() }
     BackHandler(onBack = onBack)
 
     AuthScaffold(title = "Registro de Socia", onBack = onBack) {
@@ -254,7 +258,7 @@ fun RegisterScreen(
             text = "Crear cuenta de socia",
             loadingText = "Creando cuenta...",
             isLoading = form.isSubmitting,
-            onClick = { viewModel.submitRegister(onSuccess = onRegistered) }
+            onClick = viewModel::submitRegister
         )
 
         TextButton(onClick = onGoToLogin, modifier = Modifier.fillMaxWidth()) {

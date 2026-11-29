@@ -1,0 +1,10 @@
+# Perfil de producción del gateway (SPRING_PROFILES_ACTIVE=prod).
+# Solo /actuator/health queda expuesto: /actuator/gateway mostraría las rutas y URLs internas.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

@@ -126,6 +126,7 @@ fun AppNavGraph(
             ) {
                 WorkshopProfileScreen(
                     onNewProductPublished = { showSnackbar("Prenda publicada con éxito en el catálogo") },
+                    onProductDeleted = { product -> showSnackbar("Se eliminó '${product.title}' del catálogo") },
                     onLogout = {
                         showSnackbar("Sesión cerrada")
                         navController.navigate(Routes.CATALOG) {

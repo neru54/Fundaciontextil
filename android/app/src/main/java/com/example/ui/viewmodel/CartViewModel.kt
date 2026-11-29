@@ -11,11 +11,10 @@ import com.example.domain.model.CartLine
 import com.example.domain.model.ShippingInfo
 import com.example.domain.validation.CheckoutValidator
 import com.example.ui.viewmodel.form.FieldState
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 data class CartUiState(
     val lines: List<CartLine> = emptyList()
@@ -44,11 +43,7 @@ class CartViewModel(
 
     val uiState: StateFlow<CartUiState> = cartRepository.lines
         .map { CartUiState(lines = it) }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = CartUiState()
-        )
+        .stateInUi(viewModelScope, CartUiState())
 
     var checkoutForm by mutableStateOf(CheckoutFormState())
         private set
@@ -99,15 +94,26 @@ class CartViewModel(
 
         checkoutForm = validated.copy(isSubmitting = true)
         viewModelScope.launch {
-            val orderId = orderRepository.placeOrder(
-                shipping = ShippingInfo(
-                    fullName = validated.fullName.value,
-                    address = validated.address.value,
-                    comuna = validated.comuna.value,
-                    phone = validated.phone.value
-                ),
-                lines = lines
-            )
+            val orderId = try {
+                orderRepository.placeOrder(
+                    shipping = ShippingInfo(
+                        fullName = validated.fullName.value,
+                        address = validated.address.value,
+                        comuna = validated.comuna.value,
+                        phone = validated.phone.value
+                    ),
+                    lines = lines
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Sin esto, un error de la base dejaba isSubmitting = true y el botón bloqueado para siempre
+                checkoutForm = checkoutForm.copy(
+                    isSubmitting = false,
+                    generalError = "No se pudo guardar el pedido. Intenta nuevamente."
+                )
+                return@launch
+            }
             resetCheckoutForm()
             onSuccess(orderId)
         }

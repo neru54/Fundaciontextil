@@ -47,12 +47,15 @@ object ValidationRules {
         else ValidationResult.error("$fieldName solo puede contener letras y espacios")
     )
 
-    /** Mín. 8 caracteres con letras y números. */
+    /**
+     * Mín. 8 caracteres con letras y números. Igual que el backend: letras a-z/A-Z y dígitos 0-9.
+     * (isLetter/isDigit aceptan "ñ", "á" o dígitos de otros alfabetos, que el servidor rechazaría.)
+     */
     fun password(value: String): ValidationResult = when {
         value.isEmpty() -> ValidationResult.error("La contraseña es obligatoria")
         value.length < 8 -> ValidationResult.error("La contraseña debe tener al menos 8 caracteres")
-        !value.any { it.isLetter() } || !value.any { it.isDigit() } ->
-            ValidationResult.error("La contraseña debe combinar letras y números")
+        !value.any { it in 'a'..'z' || it in 'A'..'Z' } || !value.any { it in '0'..'9' } ->
+            ValidationResult.error("La contraseña debe combinar letras (sin tildes ni ñ) y números")
         else -> ValidationResult.Valid
     }
 

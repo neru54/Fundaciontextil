@@ -40,6 +40,8 @@ import kotlinx.coroutines.delay
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.domain.model.Product
 import com.example.ui.components.ProductImage
+import com.example.ui.components.ServerErrorBanner
+import com.example.ui.components.SyncingIndicator
 import com.example.ui.viewmodel.AppViewModelProvider
 import com.example.ui.viewmodel.CatalogViewModel
 import com.example.ui.theme.AmarilloMostaza
@@ -102,6 +104,18 @@ fun CatalogScreen(
                         )
                     }
                 }
+            }
+        }
+
+        // Estado de la conexión con catalogo-service
+        if (uiState.isRefreshing || uiState.errorMessage != null) item {
+            when {
+                uiState.isRefreshing -> SyncingIndicator("Sincronizando catálogo con el servidor...")
+                uiState.errorMessage != null -> ServerErrorBanner(
+                    message = uiState.errorMessage.orEmpty(),
+                    onRetry = viewModel::refresh,
+                    onDismiss = viewModel::dismissError
+                )
             }
         }
 
@@ -191,6 +205,7 @@ fun CatalogScreen(
         items(filteredProducts, key = { it.id }) { product ->
             ProductCardItem(
                 product = product,
+                isInCart = product.id in uiState.cartProductIds,
                 modifier = Modifier.animateItem(),
                 onViewDetails = { onProductClick(product.id) },
                 onAddToCart = {
@@ -207,16 +222,10 @@ fun ProductCardItem(
     product: Product,
     onViewDetails: () -> Unit,
     onAddToCart: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Cada prenda es única: si ya está en el carrito, el botón queda como "En el carrito". */
+    isInCart: Boolean = false
 ) {
-    // Feedback "Agregado ✓"
-    var justAdded by remember { mutableStateOf(false) }
-    LaunchedEffect(justAdded) {
-        if (justAdded) {
-            delay(1500)
-            justAdded = false
-        }
-    }
     val haptics = LocalHapticFeedback.current
 
     Card(
@@ -325,22 +334,26 @@ fun ProductCardItem(
                     }
 
                     val buttonColor by animateColorAsState(
-                        targetValue = if (justAdded) TurquesaOscuro else TurquesaTextil,
+                        targetValue = if (isInCart) TurquesaOscuro else TurquesaTextil,
                         label = "addButtonColor"
                     )
                     Button(
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             onAddToCart()
-                            justAdded = true
                         },
+                        enabled = !isInCart,
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = buttonColor),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = buttonColor,
+                            disabledContainerColor = buttonColor,
+                            disabledContentColor = Color.White
+                        ),
                         contentPadding = PaddingValues(vertical = 8.dp)
                     ) {
                         AnimatedContent(
-                            targetState = justAdded,
+                            targetState = isInCart,
                             transitionSpec = { (fadeIn() + scaleIn()) togetherWith fadeOut() },
                             label = "addButtonContent"
                         ) { added ->
@@ -351,7 +364,7 @@ fun ProductCardItem(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text(if (added) "Agregado" else "Comprar", fontSize = 12.sp)
+                                Text(if (added) "En el carrito" else "Comprar", fontSize = 12.sp)
                             }
                         }
                     }

@@ -92,4 +92,11 @@ class FormValidatorsTest {
         assertFalse(ChatMessageValidator.validate("a".repeat(501)).isValid)
         assertTrue(ChatMessageValidator.validate("¡Hola! Sí, tengo talla M.").isValid)
     }
+
+    @Test
+    fun `comuna del registro tiene el mismo maximo que el backend`() {
+        assertTrue(RegisterValidator.validateComuna("Recoleta").isValid)
+        assertFalse(RegisterValidator.validateComuna("").isValid)
+        assertFalse(RegisterValidator.validateComuna("a".repeat(61)).isValid)
+    }
 }

@@ -8,6 +8,19 @@ android/.idea/
 android/captures/
 *.iml
 *.apk
+# APK firmado de la entrega (requisito de la evaluación)
+!android/release/*.apk
 *.aab
 *.log
 .DS_Store
+
+# Backend Spring Boot
+backend/**/target/
+backend/**/data/
+
+# Backend / Maven
+backend/**/target/
+backend/data/
+
+# Archivos temporales de Word
+~$*

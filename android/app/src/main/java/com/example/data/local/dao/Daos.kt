@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import com.example.data.local.entity.AnnouncementEntity
 import com.example.data.local.entity.CartItemEntity
 import com.example.data.local.entity.CartLineView
@@ -15,26 +16,38 @@ import com.example.data.local.entity.PartnerEntity
 import com.example.data.local.entity.ProductEntity
 import kotlinx.coroutines.flow.Flow
 
+/** Caché local del catálogo (la fuente es catalogo-service). */
 @Dao
-interface ProductDao {
+abstract class ProductDao {
     /** Más recientes primero. */
     @Query("SELECT * FROM products ORDER BY createdAt DESC, id ASC")
-    fun observeAll(): Flow<List<ProductEntity>>
+    abstract fun observeAll(): Flow<List<ProductEntity>>
 
     @Query("SELECT * FROM products WHERE id = :id")
-    fun observeById(id: Long): Flow<ProductEntity?>
+    abstract fun observeById(id: Long): Flow<ProductEntity?>
 
-    @Query("SELECT * FROM products WHERE partnerName = :partnerName ORDER BY createdAt DESC, id ASC")
-    fun observeByPartner(partnerName: String): Flow<List<ProductEntity>>
+    @Query("SELECT * FROM products WHERE partnerId = :partnerId ORDER BY createdAt DESC, id ASC")
+    abstract fun observeByPartnerId(partnerId: Long): Flow<List<ProductEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(product: ProductEntity): Long
+    /** Upsert (no REPLACE): actualizar no debe borrar en cascada el carrito. */
+    @Upsert
+    abstract suspend fun upsert(product: ProductEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(products: List<ProductEntity>)
+    @Upsert
+    abstract suspend fun upsertAll(products: List<ProductEntity>)
 
-    @Query("SELECT COUNT(*) FROM products")
-    suspend fun count(): Int
+    @Query("DELETE FROM products WHERE id NOT IN (:ids)")
+    abstract suspend fun deleteAllExcept(ids: List<Long>)
+
+    @Query("DELETE FROM products WHERE id = :id")
+    abstract suspend fun deleteById(id: Long)
+
+    /** Deja la tabla igual a la respuesta del servidor. */
+    @Transaction
+    open suspend fun replaceAll(products: List<ProductEntity>) {
+        deleteAllExcept(products.map { it.id })
+        upsertAll(products)
+    }
 }
 
 @Dao
@@ -50,14 +63,13 @@ interface CartDao {
     )
     fun observeLines(): Flow<List<CartLineView>>
 
-    @Insert
+    /** -1 si la prenda ya estaba en el carrito (índice único + IGNORE). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(item: CartItemEntity): Long
 
     @Query("DELETE FROM cart_items WHERE id = :cartId")
     suspend fun deleteById(cartId: Long)
 
-    @Query("DELETE FROM cart_items")
-    suspend fun clear()
 }
 
 @Dao
@@ -144,25 +156,24 @@ abstract class ChatDao {
     }
 }
 
+/** Caché de la socia con sesión iniciada (la fuente es usuarios-service). */
 @Dao
-interface PartnerDao {
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insert(partner: PartnerEntity): Long
-
-    @Query("SELECT * FROM partners WHERE email = :email LIMIT 1")
-    suspend fun findByEmail(email: String): PartnerEntity?
-
-    @Query("SELECT COUNT(*) FROM partners WHERE email = :email")
-    suspend fun countByEmail(email: String): Int
-
-    @Query("SELECT COUNT(*) FROM partners WHERE rut = :rut")
-    suspend fun countByRut(rut: String): Int
-
+abstract class PartnerDao {
     @Query("SELECT * FROM partners WHERE id = :id")
-    fun observeById(id: Long): Flow<PartnerEntity?>
+    abstract fun observeById(id: Long): Flow<PartnerEntity?>
 
-    @Query("SELECT COUNT(*) FROM partners")
-    suspend fun count(): Int
+    @Upsert
+    abstract suspend fun upsert(partner: PartnerEntity)
+
+    /** Filas antiguas con el mismo correo o RUT romperían los índices únicos. */
+    @Query("DELETE FROM partners WHERE (email = :email OR rut = :rut) AND id != :id")
+    abstract suspend fun deleteConflicts(id: Long, email: String, rut: String)
+
+    @Transaction
+    open suspend fun cache(partner: PartnerEntity) {
+        deleteConflicts(partner.id, partner.email, partner.rut)
+        upsert(partner)
+    }
 }
 
 @Dao
@@ -173,8 +184,6 @@ abstract class OrderDao {
     @Query("DELETE FROM cart_items")
     abstract suspend fun clearCart()
 
-    @Query("SELECT COUNT(*) FROM orders")
-    abstract fun observeCount(): Flow<Int>
 
     /** Pedido y vaciado del carrito en una transacción. */
     @Transaction

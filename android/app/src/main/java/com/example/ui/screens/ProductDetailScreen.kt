@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -27,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -46,6 +48,7 @@ import com.example.ui.theme.TurquesaClaro
 import com.example.ui.theme.TurquesaOscuro
 import com.example.ui.theme.TurquesaTextil
 import com.example.ui.viewmodel.AppViewModelProvider
+import com.example.ui.viewmodel.ExchangeUiState
 import com.example.ui.viewmodel.ProductDetailViewModel
 
 @Composable
@@ -56,6 +59,8 @@ fun ProductDetailScreen(
     viewModel: ProductDetailViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val product by viewModel.product.collectAsStateWithLifecycle()
+    val exchange by viewModel.exchange.collectAsStateWithLifecycle()
+    val isInCart by viewModel.isInCart.collectAsStateWithLifecycle()
 
     DetailScaffold(
         title = product?.title ?: "Detalle de la prenda",
@@ -83,15 +88,25 @@ fun ProductDetailScreen(
                         }
                         Button(
                             onClick = { viewModel.addToCart(onAddedToCart) },
+                            // Prenda única: no se puede agregar dos veces
+                            enabled = !isInCart,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = TurquesaTextil)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = TurquesaTextil,
+                                disabledContainerColor = TurquesaTextil.copy(alpha = 0.6f),
+                                disabledContentColor = Color.White
+                            )
                         ) {
-                            Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(
+                                if (isInCart) Icons.Default.Check else Icons.Default.ShoppingCart,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Agregar")
+                            Text(if (isInCart) "En el carrito" else "Agregar")
                         }
                     }
                 }
@@ -189,6 +204,12 @@ fun ProductDetailScreen(
                     }
                 }
 
+                ExchangeRateCard(
+                    state = exchange,
+                    priceClp = current.price,
+                    onRetry = viewModel::loadExchangeRates
+                )
+
                 Text(current.description, fontSize = 14.sp, color = NegroCarbon, lineHeight = 20.sp)
 
                 Card(
@@ -221,5 +242,70 @@ fun ProductDetailScreen(
                 }
             }
         }
+    }
+}
+
+/** Precio de referencia en dólares, euros y UF (API externa mindicador.cl). */
+@Composable
+private fun ExchangeRateCard(
+    state: ExchangeUiState,
+    priceClp: Int,
+    onRetry: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("🌎", fontSize = 16.sp)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    "Precio de referencia para compradoras extranjeras",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = NegroCarbon
+                )
+            }
+            when (state) {
+                ExchangeUiState.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = TurquesaTextil)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Consultando mindicador.cl...", fontSize = 12.sp)
+                }
+                is ExchangeUiState.Loaded -> {
+                    val rates = state.rates
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        CurrencyChip("USD", "US$ " + "%.2f".format(rates.toUsd(priceClp)), Modifier.weight(1f))
+                        CurrencyChip("EUR", "€ " + "%.2f".format(rates.toEur(priceClp)), Modifier.weight(1f))
+                        CurrencyChip("UF", "%.2f".format(rates.toUf(priceClp)) + " UF", Modifier.weight(1f))
+                    }
+                    Text(
+                        "Dólar observado ${formatClp(rates.dolar.toInt())} · valores al ${rates.date} · Fuente: mindicador.cl",
+                        fontSize = 10.sp,
+                        color = NegroCarbon.copy(alpha = 0.6f)
+                    )
+                }
+                is ExchangeUiState.Error -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(state.message, fontSize = 12.sp, color = NegroCarbon.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
+                    TextButton(onClick = onRetry) { Text("Reintentar") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CurrencyChip(code: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(TurquesaClaro, RoundedCornerShape(8.dp))
+            .padding(vertical = 6.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(code, fontSize = 10.sp, color = TurquesaOscuro, fontWeight = FontWeight.Bold)
+        Text(value, fontSize = 13.sp, color = NegroCarbon, fontWeight = FontWeight.ExtraBold)
     }
 }

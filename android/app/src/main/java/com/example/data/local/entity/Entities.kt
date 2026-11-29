@@ -1,5 +1,6 @@
 package com.example.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -20,10 +21,12 @@ data class ProductEntity(
     val fabricOrigin: String,
     val colorHex: Long,
     val imagePath: String?,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /** Id de la socia en usuarios-service (v3). */
+    @ColumnInfo(defaultValue = "0") val partnerId: Long = 0
 )
 
-/** Se borra en cascada con la prenda. */
+/** Se borra en cascada con la prenda. Cada prenda es única (upcycling): máximo una vez en el carrito (v4). */
 @Entity(
     tableName = "cart_items",
     foreignKeys = [
@@ -34,7 +37,7 @@ data class ProductEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("productId")]
+    indices = [Index(value = ["productId"], unique = true)]
 )
 data class CartItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -91,7 +94,7 @@ data class MessageEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-/** Socias registradas. Correo y RUT únicos; solo se guarda el hash de la contraseña. */
+/** Caché de la socia con sesión (la fuente es usuarios-service). La contraseña nunca se guarda en el teléfono. */
 @Entity(
     tableName = "partners",
     indices = [
@@ -107,8 +110,8 @@ data class PartnerEntity(
     val phone: String,
     val comuna: String,
     val workshopName: String,
-    val passwordHash: String,
-    val passwordSalt: String,
+    /** Código de socia que asigna usuarios-service (ej: TC-001). null en datos guardados antes de v5. */
+    val memberCode: String? = null,
     val createdAt: Long = System.currentTimeMillis()
 )
 

@@ -17,4 +17,8 @@ data class FieldState(
     /** Valida al enviar. */
     fun validate(validator: (String) -> ValidationResult): FieldState =
         copy(error = validator(value).errorMessage, touched = true)
+
+    /** Muestra bajo el campo el error que devolvió el backend para [key] (fieldErrors), si hay uno. */
+    fun withServerError(errors: Map<String, String>, key: String): FieldState =
+        errors[key]?.let { copy(error = it) } ?: this
 }

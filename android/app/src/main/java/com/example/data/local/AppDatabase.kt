@@ -30,8 +30,9 @@ import com.example.data.local.entity.ProductEntity
         PartnerEntity::class,
         OrderEntity::class
     ],
-    version = 2,
-    exportSchema = false
+    version = 5,
+    // El esquema de cada versión queda en app/schemas (JSON) y se prueba en androidTest/MigrationTest
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun productDao(): ProductDao
@@ -83,6 +84,61 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v2 → v3: id de la socia en cada prenda (sincronización con catalogo-service). */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `products` ADD COLUMN `partnerId` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /**
+         * v3 → v4: una prenda solo puede estar una vez en el carrito.
+         * Antes de crear el índice único se borran los duplicados (se conserva el primero agregado).
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "DELETE FROM `cart_items` WHERE `id` NOT IN " +
+                        "(SELECT MIN(`id`) FROM `cart_items` GROUP BY `productId`)"
+                )
+                db.execSQL("DROP INDEX IF EXISTS `index_cart_items_productId`")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_cart_items_productId` ON `cart_items` (`productId`)")
+            }
+        }
+
+        /**
+         * v4 → v5: la caché de la socia guarda el código que asigna el servidor (memberCode) y deja de tener
+         * las columnas passwordHash/passwordSalt (restos del login local de la v1, siempre vacías).
+         * SQLite antes de 3.35 (Android < 14) no tiene DROP COLUMN: se recrea la tabla y se copian los datos.
+         */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `partners_new` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `rut` TEXT NOT NULL,
+                        `email` TEXT NOT NULL,
+                        `phone` TEXT NOT NULL,
+                        `comuna` TEXT NOT NULL,
+                        `workshopName` TEXT NOT NULL,
+                        `memberCode` TEXT,
+                        `createdAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "INSERT INTO `partners_new` (`id`, `name`, `rut`, `email`, `phone`, `comuna`, `workshopName`, `createdAt`) " +
+                        "SELECT `id`, `name`, `rut`, `email`, `phone`, `comuna`, `workshopName`, `createdAt` FROM `partners`"
+                )
+                db.execSQL("DROP TABLE `partners`")
+                db.execSQL("ALTER TABLE `partners_new` RENAME TO `partners`")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_partners_email` ON `partners` (`email`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_partners_rut` ON `partners` (`rut`)")
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -93,7 +149,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { instance = it }
             }

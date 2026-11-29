@@ -81,6 +81,14 @@ class ValidationRulesTest {
         assertFalse(ValidationRules.password("12345678").isValid)
     }
 
+    @Test
+    fun `contrasena usa las mismas letras que el backend`() {
+        // usuarios-service exige [A-Za-z] y \d: "ñ" o "á" no cuentan como letra
+        assertFalse(ValidationRules.password("ñññññ123").isValid)
+        assertFalse(ValidationRules.password("ááááá123").isValid)
+        assertTrue(ValidationRules.password("señora2026").isValid)
+    }
+
     // --- Nombre ---
 
     @Test

@@ -69,6 +69,11 @@ class ImageStorage(private val context: Context) {
         file.absolutePath
     }
 
+    /** Borra un JPEG temporal ya enviado al servidor (la foto queda en catalogo-service). */
+    suspend fun delete(file: File) {
+        withContext(Dispatchers.IO) { file.delete() }
+    }
+
     private fun scaleDown(bitmap: Bitmap, maxSize: Int): Bitmap {
         val largest = maxOf(bitmap.width, bitmap.height)
         if (largest <= maxSize) return bitmap

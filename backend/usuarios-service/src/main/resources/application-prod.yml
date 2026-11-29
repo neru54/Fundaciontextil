@@ -1,0 +1,42 @@
+# Perfil de producción (AWS + RDS MySQL). Se activa con SPRING_PROFILES_ACTIVE=prod.
+# DB_URL, DB_USERNAME y DB_PASSWORD no tienen valor por defecto a propósito:
+# si falta alguna, el servicio NO arranca (mejor eso que guardar datos en un H2 local que se pierde).
+# Ejemplo de DB_URL:
+#   jdbc:mysql://<endpoint-rds>:3306/textil_usuarios?sslMode=REQUIRED&connectionTimeZone=America/Santiago
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      # RDS cierra conexiones inactivas; el pool las renueva antes
+      max-lifetime: 600000
+      connection-timeout: 5000
+  jpa:
+    hibernate:
+      # El esquema lo crea y actualiza Flyway (db/migration). Hibernate solo valida.
+      ddl-auto: validate
+  h2:
+    console:
+      enabled: false
+
+# Dirección de catalogo-service (en la misma EC2: http://localhost:8082). Sin valor por defecto: obligatoria.
+catalogo-service:
+  url: ${CATALOGO_SERVICE_URL}
+
+app:
+  jwt:
+    # Mismo valor en usuarios y catálogo (mín. 32 caracteres). Sin valor por defecto: obligatorio.
+    secret: ${JWT_SECRET}
+  # Socias de ejemplo (con contraseñas conocidas). Solo activar para una demo: SEED_DEMO_DATA=true
+  seed-demo-data: ${SEED_DEMO_DATA:false}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      # Sin detalles internos (estado de la BD, disco) hacia afuera
+      show-details: never

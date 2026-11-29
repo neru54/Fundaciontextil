@@ -28,24 +28,8 @@ fun ProductEntity.toDomain() = Product(
     description = description,
     fabricOrigin = fabricOrigin,
     colorHex = colorHex,
-    imagePath = imagePath
-)
-
-fun Product.toEntity(createdAt: Long = System.currentTimeMillis()) = ProductEntity(
-    id = id,
-    title = title,
-    price = price,
-    category = category,
-    partnerName = partnerName,
-    partnerComuna = partnerComuna,
-    ecoTag = ecoTag,
-    kgSaved = kgSaved,
-    litersWater = litersWater,
-    description = description,
-    fabricOrigin = fabricOrigin,
-    colorHex = colorHex,
     imagePath = imagePath,
-    createdAt = createdAt
+    partnerId = partnerId
 )
 
 fun AnnouncementEntity.toDomain() = Announcement(
@@ -128,5 +112,6 @@ fun PartnerEntity.toDomain() = Partner(
     email = email,
     phone = phone,
     comuna = comuna,
-    workshopName = workshopName
+    workshopName = workshopName,
+    memberCode = memberCode
 )

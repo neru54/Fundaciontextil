@@ -1,0 +1,23 @@
+[Unit]
+Description=Textil Circular - API Gateway (puerto público 8080)
+After=network-online.target textil-usuarios.service textil-catalogo.service
+Wants=network-online.target
+
+[Service]
+User=textil
+Group=textil
+WorkingDirectory=/opt/textil
+# Variables (contraseñas incluidas): archivo con permisos 600, solo legible por root
+EnvironmentFile=/etc/textil/gateway.env
+# Memoria acotada: los 3 servicios conviven en una t3.small (2 GB)
+ExecStart=/usr/bin/java -Xms128m -Xmx256m -XX:+ExitOnOutOfMemoryError -jar /opt/textil/gateway.jar
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+# Endurecimiento básico
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

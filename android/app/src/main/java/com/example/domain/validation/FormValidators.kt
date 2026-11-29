@@ -66,7 +66,11 @@ object RegisterValidator {
     fun validateRut(value: String) = ValidationRules.rut(value)
     fun validateEmail(value: String) = ValidationRules.email(value)
     fun validatePhone(value: String) = ValidationRules.chileanPhone(value)
-    fun validateComuna(value: String) = ValidationRules.required(value, "La comuna")
+    // Máximo 60, igual que usuarios-service (antes el error aparecía recién al enviar)
+    fun validateComuna(value: String) = firstError(
+        ValidationRules.required(value, "La comuna"),
+        ValidationRules.maxLength(value, 60, "La comuna")
+    )
     fun validateWorkshopName(value: String) = firstError(
         ValidationRules.required(value, "El nombre del taller"),
         ValidationRules.length(value, 3, 60, "El nombre del taller")

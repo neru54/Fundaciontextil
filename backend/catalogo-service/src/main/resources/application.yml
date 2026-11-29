@@ -1,0 +1,45 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: catalogo-service
+  # Base de datos H2 en archivo (./data): no requiere instalar nada y los datos sobreviven al reinicio.
+  # Para usar MySQL, ejecutar con el perfil "mysql" (ver application-mysql.yml).
+  datasource:
+    url: jdbc:h2:file:./data/catalogo-db;AUTO_SERVER=TRUE;MODE=MySQL
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      # El esquema lo maneja Flyway (db/migration); Hibernate solo comprueba que calce con las entidades
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    # Bases que ya existían sin Flyway (AWS, H2 local): se registran en la versión 0 y luego se aplican
+    # V1 (CREATE TABLE IF NOT EXISTS: no cambia lo que ya está) y las siguientes.
+    baseline-on-migrate: true
+    baseline-version: 0
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+# URL de usuarios-service (para validar a la socia al publicar)
+usuarios-service:
+  url: ${USUARIOS_SERVICE_URL:http://localhost:8081}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+# Token de sesión (JWT). El secreto debe ser el MISMO en usuarios-service y catalogo-service.
+# Este valor es solo para desarrollo local; en el perfil "prod" se exige JWT_SECRET.
+app:
+  jwt:
+    secret: ${JWT_SECRET:solo-desarrollo-local-textil-circular-cambiar-en-prod}
+    expiration-hours: ${JWT_EXPIRATION_HOURS:168}

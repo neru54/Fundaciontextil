@@ -40,12 +40,15 @@ import com.example.domain.model.ProductCategories
 import com.example.ui.components.AnimatedSuccessIcon
 import com.example.ui.components.PopIn
 import com.example.ui.components.ProductImage
+import com.example.ui.components.ServerErrorBanner
+import com.example.ui.components.ObserveEvents
 import com.example.ui.viewmodel.AppViewModelProvider
 import com.example.domain.validation.ProductValidator
 import com.example.ui.components.ValidatedTextField
 import com.example.ui.permissions.hasPermission
 import com.example.ui.permissions.openAppSettings
 import com.example.ui.viewmodel.PublishFormState
+import com.example.ui.viewmodel.WorkshopEvent
 import com.example.ui.viewmodel.WorkshopViewModel
 import com.example.ui.theme.NegroCarbon
 import com.example.ui.theme.TurquesaClaro
@@ -55,6 +58,7 @@ import com.example.ui.theme.TurquesaTextil
 @Composable
 fun WorkshopProfileScreen(
     onNewProductPublished: (Product) -> Unit,
+    onProductDeleted: (Product) -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: WorkshopViewModel = viewModel(factory = AppViewModelProvider.Factory)
@@ -66,9 +70,29 @@ fun WorkshopProfileScreen(
     val totalKgSaved = myProducts.sumOf { it.kgSaved }
     val totalLitersSaved = myProducts.sumOf { it.litersWater }
 
-    var showPublishDialog by remember { mutableStateOf(false) }
+    // rememberSaveable: el diálogo y el aviso siguen abiertos al rotar (el formulario vive en el ViewModel)
+    var showPublishDialog by rememberSaveable { mutableStateOf(false) }
 
-    var publishSuccessMsg by remember { mutableStateOf<String?>(null) }
+    var productToDelete by remember { mutableStateOf<Product?>(null) }
+
+    var publishSuccessMsg by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // Resultados de publicar / eliminar / cerrar sesión (llegan aunque el teléfono haya rotado)
+    ObserveEvents(viewModel.events) { event ->
+        when (event) {
+            is WorkshopEvent.Saved -> {
+                showPublishDialog = false
+                if (event.isNew) {
+                    onNewProductPublished(event.product)
+                    publishSuccessMsg = "¡Prenda '${event.product.title}' publicada exitosamente en el catálogo!"
+                } else {
+                    publishSuccessMsg = "Los cambios de '${event.product.title}' se guardaron en el catálogo."
+                }
+            }
+            is WorkshopEvent.Deleted -> onProductDeleted(event.product)
+            WorkshopEvent.LoggedOut -> onLogout()
+        }
+    }
 
     LazyColumn(
         modifier = modifier
@@ -77,6 +101,19 @@ fun WorkshopProfileScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        viewModel.actionError?.let { error ->
+            item {
+                ServerErrorBanner(
+                    message = error,
+                    onRetry = {
+                        viewModel.dismissActionError()
+                        viewModel.refresh()
+                    },
+                    onDismiss = viewModel::dismissActionError
+                )
+            }
+        }
+
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -126,7 +163,7 @@ fun WorkshopProfileScreen(
                                 modifier = Modifier.padding(top = 4.dp)
                             ) {
                                 Text(
-                                    "Socia Acreditada #${partner?.memberCode.orEmpty()}",
+                                    partner?.memberCode?.let { "Socia Acreditada #$it" } ?: "Socia Acreditada",
                                     fontSize = 11.sp,
                                     color = TurquesaOscuro,
                                     fontWeight = FontWeight.Bold,
@@ -150,7 +187,7 @@ fun WorkshopProfileScreen(
                     }
 
                     OutlinedButton(
-                        onClick = { viewModel.logout(onLoggedOut = onLogout) },
+                        onClick = viewModel::logout,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 12.dp),
@@ -264,17 +301,24 @@ fun WorkshopProfileScreen(
                         )
                     }
 
-                    Surface(
-                        color = Color(0xFFE8F5E9),
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            "En Venta",
-                            color = Color(0xFF2E7D32),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
+                    if (viewModel.deletingProductId == prod.id) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = TurquesaTextil)
+                    } else {
+                        Row {
+                            IconButton(onClick = {
+                                viewModel.startEdit(prod)
+                                showPublishDialog = true
+                            }) {
+                                Icon(Icons.Default.Edit, contentDescription = "Editar ${prod.title}", tint = TurquesaOscuro)
+                            }
+                            IconButton(onClick = { productToDelete = prod }) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = "Eliminar ${prod.title}",
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -294,12 +338,27 @@ fun WorkshopProfileScreen(
             onPhotoRemoved = viewModel::onPhotoRemoved,
             onPhotoError = viewModel::onPhotoError,
             onDismiss = { showPublishDialog = false },
-            onSubmit = {
-                viewModel.submitPublishForm { newProd ->
-                    showPublishDialog = false
-                    onNewProductPublished(newProd)
-                    publishSuccessMsg = "¡Prenda '${newProd.title}' publicada exitosamente en el catálogo!"
-                }
+            onSubmit = viewModel::submitPublishForm
+        )
+    }
+
+    productToDelete?.let { prod ->
+        AlertDialog(
+            onDismissRequest = { productToDelete = null },
+            icon = { Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("Eliminar prenda", fontWeight = FontWeight.Bold) },
+            text = { Text("¿Quieres quitar '${prod.title}' del catálogo? Esta acción no se puede deshacer.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        productToDelete = null
+                        viewModel.deleteProduct(prod)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Eliminar") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { productToDelete = null }) { Text("Cancelar") }
             }
         )
     }
@@ -308,7 +367,7 @@ fun WorkshopProfileScreen(
         AlertDialog(
             onDismissRequest = { publishSuccessMsg = null },
             icon = { AnimatedSuccessIcon(tint = TurquesaTextil) },
-            title = { Text("Prenda Publicada", fontWeight = FontWeight.Bold) },
+            title = { Text("Catálogo actualizado", fontWeight = FontWeight.Bold) },
             text = { Text(msg) },
             confirmButton = {
                 Button(onClick = { publishSuccessMsg = null }, colors = ButtonDefaults.buttonColors(containerColor = TurquesaTextil)) {
@@ -413,7 +472,11 @@ fun PublishProductDialog(
     AlertDialog(
         onDismissRequest = { if (!form.isSubmitting) onDismiss() },
         title = {
-            Text("Publicar Prenda como Socia", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text(
+                if (form.isEditing) "Editar Prenda" else "Publicar Prenda como Socia",
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp
+            )
         },
         text = {
             Column(
@@ -422,10 +485,34 @@ fun PublishProductDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                form.generalError?.let { error ->
+                    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(8.dp)) {
+                        Text(
+                            error,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(8.dp)
+                        )
+                    }
+                }
+
                 // Foto
                 Text("Fotografía de la Prenda *", fontSize = 12.sp, fontWeight = FontWeight.Bold)
 
                 val photo = form.photo
+                val currentPhotoPath = form.editingProduct?.imagePath
+                if (photo == null && currentPhotoPath != null) {
+                    // Al editar se muestra la foto actual; los botones de abajo la reemplazan
+                    ProductImage(
+                        imagePath = currentPhotoPath,
+                        contentDescription = "Foto actual",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(140.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                    )
+                    Text("Foto actual. Puedes reemplazarla:", fontSize = 11.sp, color = NegroCarbon.copy(alpha = 0.7f))
+                }
                 if (photo != null) {
                     Box(
                         modifier = Modifier
@@ -590,9 +677,9 @@ fun PublishProductDialog(
                         color = Color.White
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Publicando...")
+                    Text(if (form.isEditing) "Guardando..." else "Publicando...")
                 } else {
-                    Text("Publicar")
+                    Text(if (form.isEditing) "Guardar cambios" else "Publicar")
                 }
             }
         },

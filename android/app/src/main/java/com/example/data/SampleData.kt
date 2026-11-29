@@ -3,97 +3,9 @@ package com.example.data
 import com.example.domain.model.Announcement
 import com.example.domain.model.Chat
 import com.example.domain.model.ChatMessage
-import com.example.domain.model.Product
 
 /** Datos iniciales (ver DatabaseSeeder). */
 object SampleData {
-    val sampleProducts = listOf(
-        Product(
-            id = 1,
-            title = "Chaqueta Denim Upcycling",
-            price = 38990,
-            category = "Chaquetas",
-            partnerName = "Valentina Silva",
-            partnerComuna = "Conchalí",
-            ecoTag = "100% Jeans Recuperado",
-            kgSaved = 1.2,
-            litersWater = 14000,
-            description = "Chaqueta única confeccionada combinando diferentes tonos de mezclilla rescatada de prendas en desuso. Corte moderno y forro interior de algodón.",
-            fabricOrigin = "Fardos de mezclilla clasificados en Conchalí",
-            colorHex = 0xFF1B4965
-        ),
-        Product(
-            id = 2,
-            title = "Bolso Tote de Lona y Cuero Vegano",
-            price = 18500,
-            category = "Bolsos",
-            partnerName = "Carmen Morales",
-            partnerComuna = "Paine",
-            ecoTag = "Lona Industrial Rescatada",
-            kgSaved = 0.7,
-            litersWater = 4500,
-            description = "Bolso amplio de alta durabilidad, elaborado con excedentes de tapicería y correas de algodón trenzado reforzadas.",
-            fabricOrigin = "Mermas de talleres de tapicería en la zona sur",
-            colorHex = 0xFF2B580C
-        ),
-        Product(
-            id = 3,
-            title = "Banano Urbano Eco-Ripstop",
-            price = 14990,
-            category = "Accesorios",
-            partnerName = "Camila Henríquez",
-            partnerComuna = "Recoleta",
-            ecoTag = "Nylon Técnico Reutilizado",
-            kgSaved = 0.4,
-            litersWater = 3200,
-            description = "Banano impermeable con tres compartimientos, confeccionado con retazos de carpas de montaña y forro de paraguas reciclados.",
-            fabricOrigin = "Excedentes de talleres de equipo outdoor",
-            colorHex = 0xFFD4A373
-        ),
-        Product(
-            id = 4,
-            title = "Cojín Decorativo Patchwork Telar",
-            price = 12000,
-            category = "Decoración",
-            partnerName = "Valentina Silva",
-            partnerComuna = "Conchalí",
-            ecoTag = "Retazos Mixtos Algodón/Lino",
-            kgSaved = 0.8,
-            litersWater = 6000,
-            description = "Funda de cojín con diseño geométrico contemporáneo. Relleno con borra textil triturada de descarte limpio.",
-            fabricOrigin = "Retazos de talleres textiles familiares",
-            colorHex = 0xFF8338EC
-        ),
-        Product(
-            id = 5,
-            title = "Bufanda Telar Tradicional en Lana",
-            price = 22000,
-            category = "Accesorios",
-            partnerName = "Carmen Morales",
-            partnerComuna = "Paine",
-            ecoTag = "Lana Hilada Reclaimed",
-            kgSaved = 0.5,
-            litersWater = 8000,
-            description = "Tejida a mano en telar de cuatro cuadros con hilado rescatado de sobrantes de hilandería en la zona central.",
-            fabricOrigin = "Sobrantes de hilandería artesanal",
-            colorHex = 0xFFBC6C25
-        ),
-        Product(
-            id = 6,
-            title = "Pack Creativo Retazos Clasificados 2kg",
-            price = 9900,
-            category = "Retazos",
-            partnerName = "Valentina Silva",
-            partnerComuna = "Conchalí",
-            ecoTag = "Cero Desperdicio Textil",
-            kgSaved = 2.0,
-            litersWater = 18000,
-            description = "Bolsa de 2 kg con cortes limpios de lino, gabardina y mezclilla listos para costureras, artistas y amantes del upcycling.",
-            fabricOrigin = "Cortes de orilla de talleres de confección",
-            colorHex = 0xFF028090
-        )
-    )
-
     val sampleAnnouncements = listOf(
         Announcement(
             id = 1,

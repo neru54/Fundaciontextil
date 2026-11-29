@@ -6,12 +6,22 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.repository.AuthRepository
+import com.example.data.repository.LoginResult
 import com.example.data.repository.RegisterResult
 import com.example.domain.model.NewPartner
 import com.example.domain.validation.LoginValidator
 import com.example.domain.validation.RegisterValidator
 import com.example.ui.viewmodel.form.FieldState
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+
+/** Resultados de una sola vez que la pantalla consume (navegar, mostrar un aviso). */
+sealed interface AuthEvent {
+    data object LoggedIn : AuthEvent
+    data object Registered : AuthEvent
+}
 
 data class LoginFormState(
     val email: FieldState = FieldState(),
@@ -50,6 +60,14 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
     var registerForm by mutableStateOf(RegisterFormState())
         private set
 
+    /**
+     * Eventos en vez de callbacks: si el teléfono rota mientras la petición está en curso,
+     * el ViewModel sobrevive pero la pantalla se recrea. Un callback apuntaría a la pantalla
+     * anterior (y a su NavController); el Channel guarda el evento hasta que la nueva lo recoge.
+     */
+    private val _events = Channel<AuthEvent>(Channel.BUFFERED)
+    val events: Flow<AuthEvent> = _events.receiveAsFlow()
+
     fun resetForms() {
         loginForm = LoginFormState()
         registerForm = RegisterFormState()
@@ -71,7 +89,7 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
         )
     }
 
-    fun submitLogin(onSuccess: () -> Unit) {
+    fun submitLogin() {
         val form = loginForm
         if (form.isSubmitting) return
         val validated = form.copy(
@@ -83,14 +101,18 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
 
         loginForm = validated.copy(isSubmitting = true)
         viewModelScope.launch {
-            val ok = authRepository.login(validated.email.value, validated.password.value)
-            if (ok) {
-                resetForms()
-                onSuccess()
-            } else {
-                loginForm = loginForm.copy(
+            when (val result = authRepository.login(validated.email.value, validated.password.value)) {
+                LoginResult.Success -> {
+                    resetForms()
+                    _events.send(AuthEvent.LoggedIn)
+                }
+                LoginResult.InvalidCredentials -> loginForm = loginForm.copy(
                     isSubmitting = false,
                     generalError = "Correo o contraseña incorrectos"
+                )
+                is LoginResult.Error -> loginForm = loginForm.copy(
+                    isSubmitting = false,
+                    generalError = result.message
                 )
             }
         }
@@ -158,7 +180,7 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
         )
     }
 
-    fun submitRegister(onSuccess: () -> Unit) {
+    fun submitRegister() {
         val form = registerForm
         if (form.isSubmitting) return
         val password = form.password.value
@@ -194,7 +216,7 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
             when (result) {
                 is RegisterResult.Success -> {
                     resetForms()
-                    onSuccess()
+                    _events.send(AuthEvent.Registered)
                 }
                 RegisterResult.EmailAlreadyUsed -> registerForm = registerForm.copy(
                     isSubmitting = false,
@@ -204,9 +226,27 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
                     isSubmitting = false,
                     rut = registerForm.rut.copy(error = "Este RUT ya está registrado")
                 )
+                is RegisterResult.InvalidFields -> registerForm = withServerErrors(registerForm, result.fieldErrors)
+                is RegisterResult.Error -> registerForm = registerForm.copy(
+                    isSubmitting = false,
+                    generalError = result.message
+                )
             }
         }
     }
+
+    /** Muestra bajo cada campo los errores que devuelve usuarios-service. */
+    private fun withServerErrors(form: RegisterFormState, errors: Map<String, String>) = form.copy(
+        isSubmitting = false,
+        generalError = "Revisa los campos marcados",
+        name = form.name.withServerError(errors, "name"),
+        rut = form.rut.withServerError(errors, "rut"),
+        email = form.email.withServerError(errors, "email"),
+        phone = form.phone.withServerError(errors, "phone"),
+        comuna = form.comuna.withServerError(errors, "comuna"),
+        workshopName = form.workshopName.withServerError(errors, "workshopName"),
+        password = form.password.withServerError(errors, "password")
+    )
 
     fun logout() {
         viewModelScope.launch { authRepository.logout() }

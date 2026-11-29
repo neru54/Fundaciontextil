@@ -55,7 +55,8 @@ object AppViewModelProvider {
                 savedStateHandle = createSavedStateHandle(),
                 productRepository = app().container.productRepository,
                 cartRepository = app().container.cartRepository,
-                chatRepository = app().container.chatRepository
+                chatRepository = app().container.chatRepository,
+                exchangeRateRepository = app().container.exchangeRateRepository
             )
         }
     }

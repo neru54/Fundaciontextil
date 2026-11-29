@@ -1,0 +1,23 @@
+[Unit]
+Description=Textil Circular - catalogo-service (prendas)
+After=network-online.target textil-usuarios.service
+Wants=network-online.target
+
+[Service]
+User=textil
+Group=textil
+WorkingDirectory=/opt/textil
+# Variables (contraseñas incluidas): archivo con permisos 600, solo legible por root
+EnvironmentFile=/etc/textil/catalogo.env
+# Memoria acotada: los 3 servicios conviven en una t3.small (2 GB)
+ExecStart=/usr/bin/java -Xms128m -Xmx384m -XX:+ExitOnOutOfMemoryError -jar /opt/textil/catalogo.jar
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+# Endurecimiento básico
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

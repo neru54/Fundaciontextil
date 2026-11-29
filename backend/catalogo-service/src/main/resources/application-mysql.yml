@@ -1,0 +1,9 @@
+# MySQL local (perfil "mysql"). Mismas variables que el perfil "prod", con valores por defecto para desarrollo.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/textil_catalogo?createDatabaseIfNotExist=true&connectionTimeZone=America/Santiago}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+  h2:
+    console:
+      enabled: false
