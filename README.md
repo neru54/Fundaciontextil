@@ -159,7 +159,7 @@ Backend: `mvn test` en `backend/` (45 tests con JUnit 5 + Mockito: services, reg
 | Contraseñas de la llave | `android/keystore/keystore.properties` |
 | Configuración de firma | `signingConfigs.release` en [`android/app/build.gradle.kts`](android/app/build.gradle.kts) |
 
-Para regenerar el APK firmado, primero se indica la URL del API Gateway en AWS en `android/local.properties` (o con la variable de entorno `API_BASE_URL_RELEASE`):
+El APK de release apunta por defecto al API Gateway en la EC2 (`http://44.199.152.90:8080/`, constante `AWS_GATEWAY_URL` en `android/app/build.gradle.kts`). Si la IP de la EC2 cambia, se actualiza esa constante o se sobrescribe en `android/local.properties` (o con la variable de entorno `API_BASE_URL_RELEASE`):
 
 ```properties
 api.base.url.release=http://<IP-o-DNS-del-gateway-en-AWS>:8080/
@@ -170,12 +170,12 @@ cd android
 ./gradlew assembleRelease
 ```
 
-El APK queda en `android/app/build/outputs/apk/release/app-release.apk`. Si falta `api.base.url.release`, el build de release se detiene con un mensaje que lo indica.
+El APK queda en `android/app/build/outputs/apk/release/app-release.apk`.
 
 | Build | URL del backend | HTTP sin cifrar permitido hacia |
 |---|---|---|
 | debug | `api.base.url` (por defecto `http://10.0.2.2:8080/`) | emulador/PC local + el host de esa URL |
-| release | `api.base.url.release` (obligatoria) | **solo** el host del gateway en AWS |
+| release | `api.base.url.release` (por defecto la EC2: `http://44.199.152.90:8080/`) | **solo** el host del gateway en AWS |
 
 > El tráfico a AWS va por **HTTP sin cifrar** (la contraseña del login viaja en texto plano). Es aceptable para la evaluación; para uso real se debe pasar a HTTPS (dominio + Load Balancer con certificado de ACM) y cambiar la URL a `https://…`, con lo que la excepción de HTTP desaparece sola.
 

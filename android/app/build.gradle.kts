@@ -22,15 +22,17 @@ val keystoreProperties = Properties().apply {
 // URL del API Gateway, una por tipo de build (en local.properties o como variable de entorno):
 //  - debug:   api.base.url            (por defecto http://10.0.2.2:8080/ = localhost del PC desde el emulador;
 //                                       para un celular físico: http://<IP-del-PC>:8080/)
-//  - release: api.base.url.release    (o API_BASE_URL_RELEASE) = el gateway en AWS, ej: http://<IP-o-DNS-EC2>:8080/
+//  - release: api.base.url.release    (o API_BASE_URL_RELEASE); si no se indica, el gateway en la EC2 (AWS_GATEWAY_URL)
 // La configuración de red (network_security_config) se genera a partir de estas URLs: ver más abajo.
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
 val debugApiBaseUrl: String = localProperties.getProperty("api.base.url") ?: "http://10.0.2.2:8080/"
-val releaseApiBaseUrl: String? = (localProperties.getProperty("api.base.url.release")
-    ?: System.getenv("API_BASE_URL_RELEASE"))?.trim()?.takeIf { it.isNotEmpty() }
+// API Gateway desplegado en la EC2. Si la IP pública cambia, actualizarla aquí (o sobrescribirla en local.properties).
+val AWS_GATEWAY_URL = "http://44.199.152.90:8080/"
+val releaseApiBaseUrl: String = (localProperties.getProperty("api.base.url.release")
+    ?: System.getenv("API_BASE_URL_RELEASE"))?.trim()?.takeIf { it.isNotEmpty() } ?: AWS_GATEWAY_URL
 
 /** Retrofit exige que la URL base termine en "/"; además se valida que sea http(s) con host. */
 fun validarUrlBase(url: String, origen: String): String {
@@ -84,8 +86,7 @@ android {
             buildConfigField("String", "API_BASE_URL", "\"$url\"")
         }
         release {
-            // Si falta la URL de AWS, el APK de release no se genera (ver la tarea preReleaseBuild abajo)
-            val url = releaseApiBaseUrl?.let { validarUrlBase(it, "api.base.url.release") } ?: ""
+            val url = validarUrlBase(releaseApiBaseUrl, "api.base.url.release")
             buildConfigField("String", "API_BASE_URL", "\"$url\"")
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("release")
@@ -152,19 +153,6 @@ androidComponents {
             this.hosts.set(hosts)
         }
         variant.sources.res?.addGeneratedSourceDirectory(tarea, GenerarConfigRed::outputDir)
-    }
-}
-
-// Un APK de release sin la URL de AWS apuntaría a "" y fallaría en el celular: mejor no generarlo.
-tasks.matching { it.name == "preReleaseBuild" }.configureEach {
-    doFirst {
-        if (releaseApiBaseUrl == null) {
-            throw GradleException(
-                "Falta la URL del backend para release. Agrega en android/local.properties:\n" +
-                    "  api.base.url.release=http://<IP-o-DNS-del-gateway-en-AWS>:8080/\n" +
-                    "o define la variable de entorno API_BASE_URL_RELEASE."
-            )
-        }
     }
 }
 
