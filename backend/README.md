@@ -92,7 +92,7 @@ Cuenta demo: `valentina@textilcircular.cl` / `telar2026`. En el perfil `prod` no
 
 ## Despliegue en AWS (perfil `prod`)
 
-1. **Base de datos:** crear una instancia RDS MySQL **sin acceso público** y, desde la EC2, ejecutar una vez `sudo bash deploy/setup-db.sh <endpoint-rds>` (pide la contraseña maestra por teclado). Crea `textil_usuarios` y `textil_catalogo`, cada una con su propio usuario y una contraseña aleatoria que se genera en la EC2 y queda solo en `/etc/textil/*.env`. Antes, preparar la EC2 con `sudo bash deploy/setup-ec2.sh`.
+1. **Base de datos:** crear una instancia RDS MySQL **sin acceso público** y, desde la EC2, ejecutar una vez `sudo bash deploy/setup-db.sh <endpoint-rds>` (pide la contraseña maestra por teclado). Crea `textil_usuarios` y `textil_catalogo`, cada una con su propio usuario y una contraseña aleatoria que se genera en la EC2 y queda solo en `/etc/textil/*.env`. También genera el `JWT_SECRET` compartido (si ya existía, lo conserva) y deja todas las variables del perfil `prod` de la tabla de abajo. Antes, preparar la EC2 con `sudo bash deploy/setup-ec2.sh`.
 2. **Red:** solo el gateway (8080) debe ser accesible desde internet. `usuarios-service` (8081) y `catalogo-service` (8082) solo aceptan tráfico desde dentro de la VPC, y el security group de RDS (3306) solo desde las instancias del backend.
 3. **Arranque:** cada servicio con `SPRING_PROFILES_ACTIVE=prod` y sus variables:
 

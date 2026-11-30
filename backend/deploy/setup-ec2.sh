@@ -26,6 +26,8 @@ if [[ ! -f /etc/textil/gateway.env ]]; then
         > /etc/textil/gateway.env
     chmod 600 /etc/textil/gateway.env
 fi
+# Perfil prod: solo /actuator/health queda público (sin él, /actuator/gateway muestra las rutas internas)
+grep -q '^SPRING_PROFILES_ACTIVE=' /etc/textil/gateway.env || echo 'SPRING_PROFILES_ACTIVE=prod' >> /etc/textil/gateway.env
 
 java -version 2>&1 | head -1
 echo "Listo. Siguiente paso: sudo bash setup-db.sh <endpoint-rds>"

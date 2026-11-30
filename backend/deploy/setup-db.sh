@@ -23,6 +23,9 @@ mysql_rds -e "SELECT VERSION();" >/dev/null || { echo "No se pudo conectar (¿co
 gen_pwd() { openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 32; }
 PWD_USUARIOS="$(gen_pwd)"
 PWD_CATALOGO="$(gen_pwd)"
+# Secreto JWT compartido por usuarios y catálogo. Se conserva si ya existe, para no cerrar las sesiones abiertas.
+JWT_SECRET="$(grep -hs '^JWT_SECRET=' /etc/textil/usuarios.env | cut -d= -f2- || true)"
+[[ ${#JWT_SECRET} -ge 32 ]] || JWT_SECRET="$(openssl rand -base64 96 | tr -dc 'A-Za-z0-9' | head -c 64)"
 
 echo "== Creando bases y usuarios (cada servicio con su base y su usuario, sin acceso a la del otro)"
 mysql_rds <<SQL
@@ -46,6 +49,8 @@ SERVER_ADDRESS=127.0.0.1
 DB_URL=jdbc:mysql://$ENDPOINT:3306/textil_usuarios?$PARAMS
 DB_USERNAME=usuarios_app
 DB_PASSWORD=$PWD_USUARIOS
+JWT_SECRET=$JWT_SECRET
+CATALOGO_SERVICE_URL=http://localhost:8082
 SEED_DEMO_DATA=$SEED_DEMO_DATA
 EOF
 cat > /etc/textil/catalogo.env <<EOF
@@ -55,6 +60,7 @@ DB_URL=jdbc:mysql://$ENDPOINT:3306/textil_catalogo?$PARAMS
 DB_USERNAME=catalogo_app
 DB_PASSWORD=$PWD_CATALOGO
 USUARIOS_SERVICE_URL=http://localhost:8081
+JWT_SECRET=$JWT_SECRET
 SEED_DEMO_DATA=$SEED_DEMO_DATA
 EOF
 chmod 600 /etc/textil/usuarios.env /etc/textil/catalogo.env
